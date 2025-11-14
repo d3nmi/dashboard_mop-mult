@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MOP Дашборд (Логика A)</title>
+    <title>MOP / MULT Дашборд</title>
     
     <!-- CDN Libraries -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
@@ -47,7 +47,42 @@
         .header h1 {
             color: #667eea;
             font-size: 1.5rem;
-            margin-bottom: 5px;
+            margin-bottom: 6px;
+        }
+        .logic-controls {
+            margin-top: 4px;
+            margin-bottom: 6px;
+            display: inline-flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .logic-button {
+            background: transparent;
+            border: 1px solid #2a2f3e;
+            color: #ccc;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .logic-button.logic-a.active,
+        .logic-button.logic-a:hover {
+            background: #00b050;
+            border-color: #00b050;
+            color: #fff;
+        }
+        .logic-button.logic-b.active,
+        .logic-button.logic-b:hover {
+            background: #ff9800;
+            border-color: #ff9800;
+            color: #fff;
+        }
+        .logic-button:disabled {
+            opacity: 0.6;
+            cursor: default;
         }
         .last-update {
             font-size: 0.85rem;
@@ -142,6 +177,27 @@
             border-left-color: #8b5a00;
             color: #fff;
         }
+        .no-data {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: #888;
+            font-size: 0.9rem;
+            font-weight: 500;
+            text-align: center;
+        }
+        .empty-state {
+            text-align: center;
+            padding: 40px 10px;
+            font-size: 1rem;
+            color: #ccc;
+        }
+        .no-top-data {
+            color: #888;
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
         .loading {
             text-align: center;
             padding: 50px;
@@ -162,7 +218,11 @@
 <body>
     <div class="container">
         <div class="header">
-            <h1>MOP Дашборд</h1>
+            <h1>MOP / MULT Дашборд</h1>
+            <div class="logic-controls">
+                <button class="logic-button logic-a active" data-logic="MOP">MOP Логика</button>
+                <button class="logic-button logic-b" data-logic="MULT">MULT Логика</button>
+            </div>
             <div class="last-update" id="lastUpdate">Загрузка данных...</div>
         </div>
  
@@ -182,6 +242,7 @@
             REFRESH_INTERVAL_MS: 60000,
             DATE_RANGE_DAYS: 20000,
             TOP_N: 3,
+            DEFAULT_LOGIC: 'MOP',
             
             COLORS: {
                 LOW: '#ff3b3b',
@@ -193,54 +254,103 @@
         // НОРМАТИВЫ (легко изменяемые)
         // ============================================
         const NORMS = {
-            receiving: 4000,      // MOP Приёмка (шт)
-            placement: 200,      // MOP Размещение (коробов)
-            picking: 100,        // MOP Сборка (задач)
-            control: 100         // MOP Контроль (операций)
+            receiving: 4000,
+            placement: 200,
+            picking: 100,
+            control: 100
         };
         // ============================================
-        // ОПРЕДЕЛЕНИЕ ГРАФИКОВ (MOP ЛОГИКА)
+        // ЛОГИКИ И ОПРЕДЕЛЕНИЕ ГРАФИКОВ
         // ============================================
-        
-        const CHARTS_CONFIG = [
-            {
-                id: 'mop_receiving',
-                title: 'MOP Приёмка',
-                operations: ['приемка'],
-                metric: 'qtyPieces',
-                norm: NORMS.receiving,
-                unit: 'шт'
+        const LOGICS = {
+            MOP: {
+                key: 'MOP',
+                label: 'MOP Логика',
+                indicatorClass: 'logic-a',
+                charts: [
+                    {
+                        id: 'mop_picking',
+                        title: 'MOP Сборка',
+                        operations: ['пикинг mop зона хранения мезонин'],
+                        metric: 'operationCount',
+                        norm: NORMS.picking,
+                        unit: 'задач'
+                    },
+                    {
+                        id: 'mop_receiving',
+                        title: 'MOP Приёмка',
+                        operations: ['приемка'],
+                        metric: 'qtyPieces',
+                        norm: NORMS.receiving,
+                        unit: 'шт'
+                    },
+                    {
+                        id: 'mop_placement',
+                        title: 'MOP Размещение',
+                        operations: ['перемещения', 'привязка к местам', 'ручные перемещения'],
+                        metric: 'operationCount',
+                        norm: NORMS.placement,
+                        unit: 'коробов'
+                    },
+                    {
+                        id: 'mop_control',
+                        title: 'MOP Контроль',
+                        operations: ['контроль'],
+                        metric: 'qtyPieces',
+                        norm: NORMS.control,
+                        unit: 'операций'
+                    }
+                ]
             },
-            {
-                id: 'mop_placement',
-                title: 'MOP Размещение',
-                operations: ['перемещения', 'привязка к местам', 'ручные перемещения'],
-                metric: 'operationCount',
-                norm: NORMS.placement,
-                unit: 'коробов'
-            },
-            {
-                id: 'mop_picking',
-                title: 'MOP Сборка',
-                operations: ['пикинг mop зона хранения мезонин'],
-                metric: 'operationCount',
-                norm: NORMS.picking,
-                unit: 'задач'
-            },
-            {
-                id: 'mop_control',
-                title: 'MOP Контроль',
-                operations: ['контроль'],
-                metric: 'qtyPieces',
-                norm: NORMS.control,
-                unit: 'операций'
+            MULT: {
+                key: 'MULT',
+                label: 'MULT Логика',
+                indicatorClass: 'logic-b',
+                charts: [
+                    {
+                        id: 'mult_picking',
+                        title: 'MULT Сборка',
+                        operations: ['пикинг зона хранения multi', 'пикинг зона хранения мульти'],
+                        metric: 'operationCount',
+                        norm: NORMS.picking,
+                        unit: 'операций'
+                    },
+                    {
+                        id: 'mult_receiving',
+                        title: 'MULT Приёмка',
+                        operations: ['приемка'],
+                        metric: 'qtyPieces',
+                        norm: NORMS.receiving,
+                        unit: 'шт'
+                    },
+                    {
+                        id: 'mult_placement',
+                        title: 'MULT Размещение',
+                        operations: ['перемещения', 'ручные перемещения', 'привязка к местам', 'раскладка на полки'],
+                        metric: 'operationCount',
+                        norm: NORMS.placement,
+                        unit: 'операций'
+                    },
+                    {
+                        id: 'mult_control',
+                        title: 'MULT Контроль',
+                        operations: ['контроль'],
+                        metric: 'qtyPieces',
+                        norm: NORMS.control,
+                        unit: 'операций'
+                    }
+                ]
             }
-        ];
+        };
         // ============================================
         // ГЛОБАЛЬНЫЕ ПЕРЕМЕННЫЕ
         // ============================================
         let charts = {};
         let lastFileModified = null;
+        let latestProcessedData = [];
+        let lastUpdateTimestamp = null;
+        let currentLogic = CONFIG.DEFAULT_LOGIC;
+        
         dayjs.extend(window.dayjs_plugin_customParseFormat);
         // ============================================
         // ETL: ЗАГРУЗКА И ОБРАБОТКА ДАННЫХ
@@ -327,7 +437,7 @@
         function processData(rawData) {
             const filteredData = filterByDateRange(rawData, CONFIG.DATE_RANGE_DAYS);
             
-            const processedData = filteredData.map(row => {
+            return filteredData.map(row => {
                 return {
                     resource: row['Производственный ресурс'] || '',
                     date: parseDate(row['Дата операций']),
@@ -343,12 +453,13 @@
                     volume: parseNumber(row['Объем'])
                 };
             });
-            
-            return processedData;
         }
         function groupByEmployee(data, operations, metricField) {
+            if (!operations || operations.length === 0) return [];
+            const normalizedOps = operations.map(op => op.toLowerCase());
+            
             const filtered = data.filter(row => {
-                return operations.some(op => row.operation.includes(op));
+                return normalizedOps.some(op => row.operation.includes(op));
             });
             
             const grouped = _.groupBy(filtered, 'resource');
@@ -363,20 +474,15 @@
             
             return _.orderBy(result, ['value'], ['desc']);
         }
-        function extractMetrics(processedData) {
-            const metrics = {};
-            
-            for (const chart of CHARTS_CONFIG) {
+        function extractMetrics(processedData, chartConfigs) {
+            return chartConfigs.reduce((acc, chart) => {
                 const data = groupByEmployee(processedData, chart.operations, chart.metric);
-                if (data.length > 0) {
-                    metrics[chart.id] = {
-                        data: data,
-                        config: chart
-                    };
-                }
-            }
-            
-            return metrics;
+                acc[chart.id] = {
+                    data,
+                    config: chart
+                };
+                return acc;
+            }, {});
         }
         // ============================================
         // ВИЗУАЛИЗАЦИЯ
@@ -405,6 +511,14 @@
             else stepSize = magnitude;
             
             return Math.ceil(stepSize);
+        }
+        function clearCharts() {
+            Object.values(charts).forEach(chartInstance => {
+                if (chartInstance && typeof chartInstance.destroy === 'function') {
+                    chartInstance.destroy();
+                }
+            });
+            charts = {};
         }
         function createChart(canvasId, data, config) {
             const ctx = document.getElementById(canvasId).getContext('2d');
@@ -558,29 +672,47 @@
                 }
             });
         }
-        function renderCharts(metrics) {
+        function renderCharts(metrics, logic) {
             const chartsSection = document.getElementById('chartsSection');
             chartsSection.innerHTML = '';
+            clearCharts();
             
-            for (const [chartId, metric] of Object.entries(metrics)) {
+            for (const chartConfig of logic.charts) {
+                const metric = metrics[chartConfig.id] || { data: [] };
+                const hasData = metric.data.length > 0;
+                
                 const chartDiv = document.createElement('div');
                 chartDiv.className = 'chart-container';
                 chartDiv.innerHTML = `
                     <div class="chart-wrapper">
-                        <canvas id="chart_${chartId}"></canvas>
+                        ${hasData ? `<canvas id="chart_${chartConfig.id}"></canvas>` : '<div class="no-data">Нет данных для отображения</div>'}
                     </div>
-                    <div class="top-performers" id="top_${chartId}"></div>
+                    <div class="top-performers" id="top_${chartConfig.id}"></div>
                 `;
+                
                 chartsSection.appendChild(chartDiv);
                 
-                createChart(`chart_${chartId}`, metric.data, metric.config);
+                if (hasData) {
+                    createChart(`chart_${chartConfig.id}`, metric.data, chartConfig);
+                }
                 
-                updateTopPerformers(chartId, metric.data, metric.config);
+                updateTopPerformers(chartConfig.id, metric.data, chartConfig);
             }
         }
         function updateTopPerformers(chartId, data, config) {
+            const container = document.getElementById(`top_${chartId}`);
+            if (!container) return;
+            
+            if (!data || data.length === 0) {
+                container.innerHTML = `
+                    <h4>🏆 ТОП-3: ${config.title}</h4>
+                    <div class="no-top-data">Нет данных для отображения</div>
+                `;
+                return;
+            }
+            
             const topData = data.slice(0, CONFIG.TOP_N);
-            const html = `
+            container.innerHTML = `
                 <h4>🏆 ТОП-3: ${config.title}</h4>
                 <ol>
                     ${topData.map(item => 
@@ -588,7 +720,29 @@
                     ).join('')}
                 </ol>
             `;
-            document.getElementById(`top_${chartId}`).innerHTML = html;
+        }
+        function renderLogicCharts() {
+            const chartsSection = document.getElementById('chartsSection');
+            const logic = LOGICS[currentLogic];
+            
+            if (!latestProcessedData || latestProcessedData.length === 0) {
+                chartsSection.innerHTML = `<div class="loading">Загрузка данных...</div>`;
+                clearCharts();
+                return;
+            }
+            
+            const metrics = extractMetrics(latestProcessedData, logic.charts);
+            const hasAnyData = Object.values(metrics).some(metric => metric.data.length > 0);
+            
+            if (!hasAnyData) {
+                chartsSection.innerHTML = `<div class="empty-state">Нет данных для отображения графиков</div>`;
+                clearCharts();
+                showError('Нет данных для отображения графиков');
+                return;
+            }
+            
+            hideError();
+            renderCharts(metrics, logic);
         }
         function showError(message) {
             const errorContainer = document.getElementById('errorContainer');
@@ -597,12 +751,46 @@
         function hideError() {
             document.getElementById('errorContainer').innerHTML = '';
         }
-        function updateLastUpdateTime() {
-            const now = dayjs().format('HH:mm:ss DD.MM.YYYY');
-            document.getElementById('lastUpdate').innerHTML = `
-                Обновлено: ${now}
-                <span class="logic-a">MOP Логика</span>
+        function refreshLastUpdateDisplay() {
+            const element = document.getElementById('lastUpdate');
+            const logic = LOGICS[currentLogic];
+            
+            if (!element) return;
+            
+            if (!lastUpdateTimestamp) {
+                element.innerHTML = `
+                    Загрузка данных...
+                    <span class="logic-indicator ${logic.indicatorClass}">${logic.label}</span>
+                `;
+                return;
+            }
+            
+            element.innerHTML = `
+                Обновлено: ${lastUpdateTimestamp.format('HH:mm:ss DD.MM.YYYY')}
+                <span class="logic-indicator ${logic.indicatorClass}">${logic.label}</span>
             `;
+        }
+        function highlightActiveLogicButton() {
+            document.querySelectorAll('.logic-button').forEach(button => {
+                button.classList.toggle('active', button.dataset.logic === currentLogic);
+            });
+        }
+        function setupLogicControls() {
+            document.querySelectorAll('.logic-button').forEach(button => {
+                button.addEventListener('click', () => {
+                    const logicKey = button.dataset.logic;
+                    if (!logicKey || !LOGICS[logicKey] || logicKey === currentLogic) return;
+                    
+                    currentLogic = logicKey;
+                    highlightActiveLogicButton();
+                    renderLogicCharts();
+                    refreshLastUpdateDisplay();
+                    
+                    console.log(`🔁 Переключение на ${LOGICS[currentLogic].label}`);
+                });
+            });
+            
+            highlightActiveLogicButton();
         }
         // ============================================
         // ОСНОВНАЯ ЛОГИКА
@@ -613,19 +801,14 @@
                 hideError();
                 
                 const rawData = await loadExcelFile();
-                const processedData = processData(rawData);
+                latestProcessedData = processData(rawData);
                 
-                console.log('📊 MOP Дашборд загружает данные...');
+                lastUpdateTimestamp = dayjs();
                 
-                const metrics = extractMetrics(processedData);
+                console.log(`📊 Данные загружены. Активная логика: ${LOGICS[currentLogic].label}`);
                 
-                if (Object.keys(metrics).length === 0) {
-                    showError('Нет данных для отображения графиков');
-                    return;
-                }
-                
-                renderCharts(metrics);
-                updateLastUpdateTime();
+                renderLogicCharts();
+                refreshLastUpdateDisplay();
                 
             } catch (error) {
                 console.error('Ошибка обновления дашборда:', error);
@@ -634,6 +817,9 @@
         }
         async function init() {
             console.log('🚀 Инициализация дашборда...');
+            
+            setupLogicControls();
+            refreshLastUpdateDisplay();
             
             await updateDashboard();
             
