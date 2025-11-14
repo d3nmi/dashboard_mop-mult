@@ -62,13 +62,38 @@
             font-weight: bold;
             margin-left: 10px;
         }
-        .logic-a {
+        .logic-mop {
             background: #00b050;
             color: white;
         }
-        .logic-b {
+        .logic-mult {
             background: #ff9800;
             color: white;
+        }
+        .logic-toggle {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        .toggle-btn {
+            padding: 8px 20px;
+            border: 2px solid #667eea;
+            border-radius: 8px;
+            background: #1a1f2e;
+            color: #eee;
+            font-size: 0.9rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .toggle-btn:hover {
+            background: #667eea;
+            transform: scale(1.05);
+        }
+        .toggle-btn.active {
+            background: #667eea;
+            box-shadow: 0 0 10px rgba(102, 126, 234, 0.5);
         }
         .charts-section {
             display: grid;
@@ -162,8 +187,12 @@
 <body>
     <div class="container">
         <div class="header">
-            <h1>MOP Дашборд</h1>
+            <h1>Складской Дашборд</h1>
             <div class="last-update" id="lastUpdate">Загрузка данных...</div>
+            <div class="logic-toggle">
+                <button class="toggle-btn active" id="btnMOP" onclick="switchLogic('mop')">MOP Логика</button>
+                <button class="toggle-btn" id="btnMULT" onclick="switchLogic('mult')">MULT Логика</button>
+            </div>
         </div>
  
         <div id="errorContainer"></div>
@@ -193,54 +222,100 @@
         // НОРМАТИВЫ (легко изменяемые)
         // ============================================
         const NORMS = {
-            receiving: 4000,      // MOP Приёмка (шт)
-            placement: 200,      // MOP Размещение (коробов)
-            picking: 100,        // MOP Сборка (задач)
-            control: 100         // MOP Контроль (операций)
+            mop: {
+                receiving: 4000,      // MOP Приёмка (шт)
+                placement: 200,       // MOP Размещение (коробов)
+                picking: 100,         // MOP Сборка (задач)
+                control: 100          // MOP Контроль (операций)
+            },
+            mult: {
+                picking: 100,         // MULT Сборка (операций)
+                receiving: 4000,      // MULT Приёмка (шт)
+                placement: 200,       // MULT Размещение (операций)
+                control: 100          // MULT Контроль (операций)
+            }
         };
         // ============================================
         // ОПРЕДЕЛЕНИЕ ГРАФИКОВ (MOP ЛОГИКА)
         // ============================================
         
-        const CHARTS_CONFIG = [
-            {
-                id: 'mop_receiving',
-                title: 'MOP Приёмка',
-                operations: ['приемка'],
-                metric: 'qtyPieces',
-                norm: NORMS.receiving,
-                unit: 'шт'
-            },
-            {
-                id: 'mop_placement',
-                title: 'MOP Размещение',
-                operations: ['перемещения', 'привязка к местам', 'ручные перемещения'],
-                metric: 'operationCount',
-                norm: NORMS.placement,
-                unit: 'коробов'
-            },
-            {
-                id: 'mop_picking',
-                title: 'MOP Сборка',
-                operations: ['пикинг mop зона хранения мезонин'],
-                metric: 'operationCount',
-                norm: NORMS.picking,
-                unit: 'задач'
-            },
-            {
-                id: 'mop_control',
-                title: 'MOP Контроль',
-                operations: ['контроль'],
-                metric: 'qtyPieces',
-                norm: NORMS.control,
-                unit: 'операций'
-            }
-        ];
+        const CHARTS_CONFIG = {
+            mop: [
+                {
+                    id: 'mop_receiving',
+                    title: 'MOP Приёмка',
+                    operations: ['приемка'],
+                    metric: 'qtyPieces',
+                    norm: NORMS.mop.receiving,
+                    unit: 'шт'
+                },
+                {
+                    id: 'mop_placement',
+                    title: 'MOP Размещение',
+                    operations: ['перемещения', 'привязка к местам', 'ручные перемещения'],
+                    metric: 'operationCount',
+                    norm: NORMS.mop.placement,
+                    unit: 'коробов'
+                },
+                {
+                    id: 'mop_picking',
+                    title: 'MOP Сборка',
+                    operations: ['пикинг mop зона хранения мезонин'],
+                    metric: 'operationCount',
+                    norm: NORMS.mop.picking,
+                    unit: 'задач'
+                },
+                {
+                    id: 'mop_control',
+                    title: 'MOP Контроль',
+                    operations: ['контроль'],
+                    metric: 'qtyPieces',
+                    norm: NORMS.mop.control,
+                    unit: 'операций'
+                }
+            ],
+            mult: [
+                {
+                    id: 'mult_picking',
+                    title: 'MULT Сборка',
+                    operations: ['пикинг зона хранения multi'],
+                    metric: 'operationCount',
+                    norm: NORMS.mult.picking,
+                    unit: 'операций'
+                },
+                {
+                    id: 'mult_receiving',
+                    title: 'MULT Приёмка',
+                    operations: ['приемка'],
+                    metric: 'qtyPieces',
+                    norm: NORMS.mult.receiving,
+                    unit: 'шт'
+                },
+                {
+                    id: 'mult_placement',
+                    title: 'MULT Размещение',
+                    operations: ['перемещения', 'ручные перемещения', 'привязка к местам', 'раскладка на полки'],
+                    metric: 'operationCount',
+                    norm: NORMS.mult.placement,
+                    unit: 'операций'
+                },
+                {
+                    id: 'mult_control',
+                    title: 'MULT Контроль',
+                    operations: ['контроль'],
+                    metric: 'operationCount',
+                    norm: NORMS.mult.control,
+                    unit: 'операций'
+                }
+            ]
+        };
         // ============================================
         // ГЛОБАЛЬНЫЕ ПЕРЕМЕННЫЕ
         // ============================================
         let charts = {};
         let lastFileModified = null;
+        let currentLogic = 'mop';
+        let cachedProcessedData = null;
         dayjs.extend(window.dayjs_plugin_customParseFormat);
         // ============================================
         // ETL: ЗАГРУЗКА И ОБРАБОТКА ДАННЫХ
@@ -363,10 +438,11 @@
             
             return _.orderBy(result, ['value'], ['desc']);
         }
-        function extractMetrics(processedData) {
+        function extractMetrics(processedData, logic) {
             const metrics = {};
+            const chartsConfig = CHARTS_CONFIG[logic];
             
-            for (const chart of CHARTS_CONFIG) {
+            for (const chart of chartsConfig) {
                 const data = groupByEmployee(processedData, chart.operations, chart.metric);
                 if (data.length > 0) {
                     metrics[chart.id] = {
@@ -599,25 +675,28 @@
         }
         function updateLastUpdateTime() {
             const now = dayjs().format('HH:mm:ss DD.MM.YYYY');
+            const logicClass = currentLogic === 'mop' ? 'logic-mop' : 'logic-mult';
+            const logicText = currentLogic === 'mop' ? 'MOP Логика' : 'MULT Логика';
             document.getElementById('lastUpdate').innerHTML = `
                 Обновлено: ${now}
-                <span class="logic-a">MOP Логика</span>
+                <span class="${logicClass}">${logicText}</span>
             `;
         }
         // ============================================
         // ОСНОВНАЯ ЛОГИКА
         // ============================================
         
-        async function updateDashboard() {
+        async function updateDashboard(forceReload = true) {
             try {
                 hideError();
                 
-                const rawData = await loadExcelFile();
-                const processedData = processData(rawData);
+                if (forceReload || !cachedProcessedData) {
+                    const rawData = await loadExcelFile();
+                    cachedProcessedData = processData(rawData);
+                    console.log('📊 Дашборд загружает данные...');
+                }
                 
-                console.log('📊 MOP Дашборд загружает данные...');
-                
-                const metrics = extractMetrics(processedData);
+                const metrics = extractMetrics(cachedProcessedData, currentLogic);
                 
                 if (Object.keys(metrics).length === 0) {
                     showError('Нет данных для отображения графиков');
@@ -632,6 +711,16 @@
                 showError(`Не удалось обновить дашборд: ${error.message}`);
             }
         }
+        
+        function switchLogic(logic) {
+            currentLogic = logic;
+            
+            document.getElementById('btnMOP').classList.toggle('active', logic === 'mop');
+            document.getElementById('btnMULT').classList.toggle('active', logic === 'mult');
+            
+            updateDashboard(false);
+        }
+        
         async function init() {
             console.log('🚀 Инициализация дашборда...');
             
